@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance Records — Face Attendance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-brand"><span class="dot"></span><span>FaceTrack</span></div>
+
+    <a class="nav-link" href="attendance.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><path d="M1 19v-2a4 4 0 0 1 3-3.87"/><circle cx="9" cy="7" r="4"/><path d="M1 19a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4"/></svg>
+      Take Attendance
+    </a>
+    <a class="nav-link" href="register.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+      Register Student
+    </a>
+    <a class="nav-link active" href="records.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
+      Attendance Records
+    </a>
+
+    <div class="sidebar-footer">Logged in as<br><strong style="color:var(--text)">Teacher</strong></div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="page-header">
+      <p class="page-eyebrow">Overview</p>
+      <h1 class="page-title">Attendance Records</h1>
+      <p class="page-sub">All scans marked automatically by the face recognition system.</p>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-card">
+        <div class="stat-label">Total Students</div>
+        <div class="stat-value" id="statTotal">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Present</div>
+        <div class="stat-value" id="statPresent" style="color:var(--present)">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Absent</div>
+        <div class="stat-value" id="statAbsent" style="color:var(--absent)">--</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-toolbar">
+        <input type="date" id="filterDate">
+        <input type="text" id="filterSearch" placeholder="Search name or roll no...">
+        <select id="filterStatus">
+          <option value="all">All statuses</option>
+          <option value="present">Present</option>
+          <option value="absent">Absent</option>
+        </select>
+        <div class="spacer"></div>
+        <button class="btn btn-outline" id="exportBtn">Export CSV</button>
+      </div>
+
+      <table class="records">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Roll No.</th>
+            <th>Class</th>
+            <th>Time Marked</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="recordsBody">
+          <!-- rows injected by JS -->
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<script>
+const recordsBody   = document.getElementById("recordsBody");
+const filterSearch  = document.getElementById("filterSearch");
+const filterStatus  = document.getElementById("filterStatus");
+const filterDate    = document.getElementById("filterDate");
+
+let ALL_RECORDS = [];
+
+// ---------------------------------------------------------------
+// Fetch records for whichever date is selected in the date box
+// ---------------------------------------------------------------
+async function loadRecords() {
+  const selectedDate = filterDate.value; // format: YYYY-MM-DD
+  try {
+    const res = await fetch("http://127.0.0.1:5000/api/attendance/records?date=" + selectedDate);
+    ALL_RECORDS = await res.json();
+  } catch (err) {
+    console.error("Could not reach backend:", err);
+    ALL_RECORDS = [];
+  }
+  applyFilters();
+}
+
+function renderRecords(records) {
+  recordsBody.innerHTML = "";
+  if (records.length === 0) {
+    recordsBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:24px;">No records found for this date.</td></tr>`;
+    return;
+  }
+  records.forEach((r) => {
+    const badgeClass = r.status === "present" ? "badge-present" : "badge-absent";
+    const row = document.createElement("tr");
+    row.innerHTML = `
+      <td>${r.name}</td>
+      <td class="roll-cell">${r.roll_no}</td>
+      <td>${r.className || ""}</td>
+      <td class="roll-cell">${r.time}</td>
+      <td><span class="badge ${badgeClass}">${r.status}</span></td>
+    `;
+    recordsBody.appendChild(row);
+  });
+}
+
+function applyFilters() {
+  const search = filterSearch.value.toLowerCase();
+  const status = filterStatus.value;
+  const filtered = ALL_RECORDS.filter((r) => {
+    const matchesSearch = r.name.toLowerCase().includes(search) || r.roll_no.toLowerCase().includes(search);
+    const matchesStatus = status === "all" || r.status === status;
+    return matchesSearch && matchesStatus;
+  });
+  renderRecords(filtered);
+  updateStats();
+}
+
+function updateStats() {
+  const present = ALL_RECORDS.filter(r => r.status === "present").length;
+  const absent = ALL_RECORDS.filter(r => r.status === "absent").length;
+  document.getElementById("statTotal").textContent = ALL_RECORDS.length;
+  document.getElementById("statPresent").textContent = present;
+  document.getElementById("statAbsent").textContent = absent;
+}
+
+// ---------------------------------------------------------------
+// Event listeners
+// ---------------------------------------------------------------
+filterSearch.addEventListener("input", applyFilters);
+filterStatus.addEventListener("change", applyFilters);
+filterDate.addEventListener("change", loadRecords);   // <-- reload from backend when date changes
+
+// Export whatever is currently loaded (for the selected date) as CSV
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const headers = ["Name", "Roll No", "Class", "Time", "Status"];
+  const rows = ALL_RECORDS.map(r => [r.name, r.roll_no, r.className, r.time, r.status]);
+  const csv = [headers, ...rows].map(row => row.join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "attendance_records_" + filterDate.value + ".csv";
+  link.click();
+});
+
+// ---------------------------------------------------------------
+// Initial load — defaults to today's date
+// ---------------------------------------------------------------
+filterDate.valueAsDate = new Date();
+loadRecords();
+</script>
+</body>
+</html>

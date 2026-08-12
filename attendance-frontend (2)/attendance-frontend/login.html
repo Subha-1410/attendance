@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login — Face Attendance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-brand">
+      <span class="dot"></span>
+      <span>FaceTrack Attendance</span>
+    </div>
+
+    <div class="page-eyebrow">Teacher / Admin Login</div>
+    <p class="page-sub" style="margin-bottom:22px;">Sign in to manage students and attendance.</p>
+
+    <form id="loginForm">
+      <div class="field">
+        <label for="email">Email or Username</label>
+        <input type="text" id="email" placeholder="teacher@school.edu" required>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input type="password" id="password" placeholder="••••••••" required>
+      </div>
+      <p class="error-text" id="loginError" style="display:none;">Invalid email or password.</p>
+      <button type="submit" class="btn btn-primary btn-block">Login</button>
+    </form>
+  </div>
+</div>
+
+
+<script>
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+  const errorEl = document.getElementById("loginError");
+
+  const res = await fetch("http://127.0.0.1:5000/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const data = await res.json();
+
+  if (data.success) {
+    errorEl.style.display = "none";
+    window.location.href = "attendance.html";
+  } else {
+    errorEl.style.display = "block";
+  }
+});
+</script>
+</body>
+</html>

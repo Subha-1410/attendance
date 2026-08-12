@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Register Student — Face Attendance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-brand"><span class="dot"></span><span>FaceTrack</span></div>
+
+    <a class="nav-link" href="attendance.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/><path d="M1 19v-2a4 4 0 0 1 3-3.87"/><circle cx="9" cy="7" r="4"/><path d="M1 19a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4"/></svg>
+      Take Attendance
+    </a>
+    <a class="nav-link active" href="register.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+      Register Student
+    </a>
+    <a class="nav-link" href="records.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
+      Attendance Records
+    </a>
+
+    <div class="sidebar-footer">Logged in as<br><strong style="color:var(--text)">Teacher</strong></div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="page-header">
+      <p class="page-eyebrow">Step 1 of 1</p>
+      <h1 class="page-title">Register a New Student</h1>
+      <p class="page-sub">Capture their face once — it's used to recognize them at every future attendance scan.</p>
+    </div>
+
+    <div class="card" style="display:flex; gap:32px; flex-wrap:wrap;">
+
+      <!-- Camera column -->
+      <div style="flex: 1; min-width:280px;">
+        <div class="scanner is-idle" id="scannerBox">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="canvas" class="hidden"></canvas>
+          <div class="bracket tl"></div>
+          <div class="bracket tr"></div>
+          <div class="bracket bl"></div>
+          <div class="bracket br"></div>
+          <div class="scan-line"></div>
+          <div class="scanner-status" id="scannerStatus">Camera off</div>
+        </div>
+
+        <div class="camera-controls">
+          <button class="btn btn-outline" id="startCamBtn">Start Camera</button>
+          <button class="btn btn-primary" id="captureBtn" disabled>Capture Face</button>
+        </div>
+      </div>
+
+      <!-- Form column -->
+      <div style="flex: 1; min-width:280px;">
+        <form id="registerForm">
+          <div class="field">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" placeholder="e.g. Priya Sharma" required>
+          </div>
+          <div class="field">
+            <label for="roll">Roll Number / ID</label>
+            <input type="text" id="roll" placeholder="e.g. CSE-2024-014" required>
+          </div>
+          <div class="field">
+            <label for="className">Class / Section</label>
+            <input type="text" id="className" placeholder="e.g. III CSE - B" required>
+          </div>
+          <p class="helper-text" id="captureHint">📸 Capture a face photo before saving.</p>
+          <p class="error-text" id="registerError" style="display:none;"></p>
+          <button type="submit" class="btn btn-primary btn-block" id="saveBtn" disabled>Save Student</button>
+        </form>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script src="static/js/camera.js"></script>
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const scannerBox = document.getElementById("scannerBox");
+const scannerStatus = document.getElementById("scannerStatus");
+const startCamBtn = document.getElementById("startCamBtn");
+const captureBtn = document.getElementById("captureBtn");
+const saveBtn = document.getElementById("saveBtn");
+const captureHint = document.getElementById("captureHint");
+
+let capturedImage = null;
+
+startCamBtn.addEventListener("click", async () => {
+  scannerStatus.textContent = "Starting camera…";
+  const ok = await startCamera(video);
+  if (ok) {
+    scannerBox.classList.remove("is-idle");
+    scannerStatus.textContent = "Camera live — align face in frame";
+    captureBtn.disabled = false;
+    startCamBtn.disabled = true;
+  } else {
+    scannerStatus.textContent = "Camera access denied";
+  }
+});
+
+captureBtn.addEventListener("click", () => {
+  capturedImage = captureFrame(video, canvas);
+  scannerStatus.textContent = "Face captured ✓";
+  scannerStatus.classList.add("status-ok");
+  captureHint.textContent = "✓ Face captured. You can now save the student.";
+  saveBtn.disabled = false;
+});
+
+document.getElementById("registerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const errorEl = document.getElementById("registerError");
+  errorEl.style.display = "none";
+
+  if (!capturedImage) {
+    errorEl.textContent = "Please capture a face photo first.";
+    errorEl.style.display = "block";
+    return;
+  }
+
+  saveBtn.disabled = true;
+  saveBtn.textContent = "Saving…";
+
+  const result = await registerStudentFace({
+    name: document.getElementById("name").value,
+    roll_no: document.getElementById("roll").value,
+    className: document.getElementById("className").value,
+    image: capturedImage,
+  });
+
+  if (result.success) {
+    saveBtn.textContent = "Saved ✓";
+    setTimeout(() => {
+      window.location.href = "records.html";
+    }, 700);
+  } else {
+    errorEl.textContent = result.message || "Could not save student. Try again.";
+    errorEl.style.display = "block";
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Save Student";
+  }
+});
+
+window.addEventListener("beforeunload", stopCamera);
+</script>
+</body>
+</html>
